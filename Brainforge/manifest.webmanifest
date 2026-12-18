@@ -1,0 +1,39 @@
+{
+  "name": "Brainforge Flashcards",
+  "short_name": "Brainforge",
+  "description": "A clean, offline flashcard app with spaced repetition and four study modes: Learn, Flashcards, Quiz and Match.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0908",
+  "theme_color": "#0b0908",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Progress",
+      "short_name": "Stats",
+      "url": "./?view=stats",
+      "description": "See your streak, accuracy and review forecast"
+    }
+  ]
+}

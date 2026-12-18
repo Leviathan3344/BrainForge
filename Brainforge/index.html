@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Brainforge — flashcards that stick</title>
+  <meta name="description" content="Brainforge is a free, offline flashcard website with spaced repetition, local accounts, and four study modes: Learn, Flashcards, Quiz and Match." />
+  <meta name="theme-color" content="#0b0908" />
+  <meta name="google-adsense-account" content="ca-pub-4559556903575482" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Brainforge" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    try {
+      var cu = localStorage.getItem('brainforge.currentUser');
+      var key = cu ? ('brainforge.user.' + encodeURIComponent(String(cu).toLowerCase())) : 'brainforge.v1';
+      var savedState = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!savedState && cu) savedState = JSON.parse(localStorage.getItem('brainforge.v1') || 'null');
+      if (savedState && savedState.theme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    } catch (err) {
+      /* ignore unreadable storage */
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="cloud-config.js"></script>
+  <script src="supabase.js"></script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4559556903575482"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="app hidden" id="app">
+    <div class="scrim" id="sidebar-scrim"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
+      <div class="brand-row">
+        <span class="brand-name">Brainforge</span>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close menu">✕</button>
+      </div>
+
+      <button class="search-trigger" id="palette-open" type="button">
+        <span class="search-trigger-icon" aria-hidden="true">⌕</span>
+        <span>Search or jump to…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <button class="btn primary block" id="new-deck-btn" type="button">+ New deck</button>
+
+      <p class="nav-label">Your decks</p>
+      <nav class="deck-list" id="deck-list" aria-label="Your decks"></nav>
+
+      <div class="sidebar-bottom">
+        <div class="mini-stats">
+          <div class="mini-stat"><span id="due-total">0</span><small>due today</small></div>
+          <div class="mini-stat"><span id="streak">0</span><small>day streak</small></div>
+        </div>
+        <nav class="util-list" aria-label="App">
+          <button class="util-item" id="stats-btn" type="button"><span aria-hidden="true">▥</span> Progress</button>
+          <button class="util-item" id="community-btn" type="button"><span aria-hidden="true">◈</span> Community</button>
+          <button class="util-item" id="settings-btn" type="button"><span aria-hidden="true">⚙</span> Settings</button>
+          <button class="util-item" id="shortcuts-btn" type="button"><span aria-hidden="true">⌨</span> Shortcuts</button>
+          <button class="util-item" id="export-btn" type="button"><span aria-hidden="true">↧</span> Export</button>
+          <button class="util-item" id="import-btn" type="button"><span aria-hidden="true">↥</span> Import</button>
+          <button class="util-item" id="theme-btn" type="button"><span aria-hidden="true">◐</span> Theme</button>
+        </nav>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <div class="account-row">
+          <div class="account-meta">
+            <span class="account-label">Signed in as</span>
+            <strong id="account-name" class="account-name"></strong>
+          </div>
+          <button class="btn ghost account-signout" id="signout-btn" type="button">Sign out</button>
+        </div>
+        <p class="sidebar-note">Your cards are saved to your account online.</p>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="sidebar-open" type="button" aria-label="Open menu">☰</button>
+        <div class="crumbs" aria-label="Breadcrumb">
+          <span class="crumb-home">Brainforge</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span id="topbar-title">Decks</span>
+        </div>
+        <div class="topbar-right">
+          <span class="top-chip" id="topbar-due">0 due</span>
+          <span class="top-chip" id="topbar-streak">🔥 0</span>
+          <button class="icon-btn" id="palette-open-2" type="button" title="Search (Ctrl+K)" aria-label="Search">⌕</button>
+          <button class="icon-btn" id="theme-btn-2" type="button" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
+        </div>
+      </header>
+
+      <div class="main-body">
+        <div class="content-column">
+        <div class="empty-main" id="empty-main">
+          <p class="eyebrow">A calmer way to study</p>
+          <h1>Remember more.<br />Study less.</h1>
+          <p class="lede">
+            Brainforge brings every card back right before you would forget it. Make a deck,
+            add what you are learning, and study for a few focused minutes a day.
+          </p>
+          <div class="row center">
+            <button class="btn primary" id="empty-new-deck" type="button">Create a deck</button>
+            <button class="btn" id="empty-premade-btn" type="button">Try a sample deck</button>
+          </div>
+          <div class="sample-preview">
+            <p class="sample-label">Here's a card from the sample deck</p>
+            <div class="sample-card">
+              <div class="sample-side">
+                <span class="sample-side-label">Prompt</span>
+                <strong>Logos</strong>
+              </div>
+              <span class="sample-divider" aria-hidden="true">→</span>
+              <div class="sample-side">
+                <span class="sample-side-label">Answer</span>
+                <span>word, reason, study</span>
+              </div>
+            </div>
+          </div>
+          <div class="empty-features">
+            <div><strong>Spaced repetition</strong><span>Cards return at the right moment, not all at once.</span></div>
+            <div><strong>Four study modes</strong><span>Learn, Flashcards, Quiz and Match — pick your mood.</span></div>
+            <div><strong>Private &amp; offline</strong><span>No tracking. Works offline and syncs across your devices when you sign in.</span></div>
+          </div>
+        </div>
+
+        <section class="deck-view hidden" id="deck-view">
+          <header class="deck-header">
+            <div class="deck-heading">
+              <p class="eyebrow" id="deck-eyebrow">Deck</p>
+              <h1 id="deck-title"></h1>
+              <p class="deck-meta" id="deck-meta"></p>
+            </div>
+            <div class="deck-actions">
+              <button class="btn ghost" id="publish-deck-btn" type="button">Publish</button>
+              <button class="btn ghost" id="edit-deck-btn" type="button">Rename</button>
+              <button class="btn ghost danger" id="delete-deck-btn" type="button">Delete</button>
+            </div>
+          </header>
+
+          <section class="study-launcher" aria-label="Start studying">
+            <div class="launcher-head">
+              <div>
+                <p class="launcher-kicker">Study</p>
+                <h2 id="launcher-title">Start a session</h2>
+                <p class="launcher-sub" id="launcher-sub"></p>
+              </div>
+              <label class="check" title="Show the answer side as the prompt">
+                <input type="checkbox" id="reverse-toggle" />
+                <span>Reverse cards</span>
+              </label>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-card accent" data-mode="learn" type="button">
+                <span class="mode-icon" aria-hidden="true">⌨</span>
+                <span class="mode-name">Learn</span>
+                <span class="mode-desc">Type answers with smart checking and spaced repetition.</span>
+                <span class="mode-go">Start →</span>
+              </button>
+              <button class="mode-card" data-mode="flashcards" type="button">
+                <span class="mode-icon" aria-hidden="true">▤</span>
+                <span class="mode-name">Flashcards</span>
+                <span class="mode-desc">Flip, recall and grade yourself at your own pace.</span>
+                <span class="mode-go">Start →</span>
+              </button>
+              <button class="mode-card" data-mode="quiz" type="button">
+                <span class="mode-icon" aria-hidden="true">✓</span>
+                <span class="mode-name">Quiz</span>
+                <span class="mode-desc">Ten multiple-choice questions with an instant score.</span>
+                <span class="mode-go">Start →</span>
+              </button>
+              <button class="mode-card" data-mode="match" type="button">
+                <span class="mode-icon" aria-hidden="true">⇄</span>
+                <span class="mode-name">Match</span>
+                <span class="mode-desc">Race the clock to pair every term with its answer.</span>
+                <span class="mode-go">Start →</span>
+              </button>
+            </div>
+          </section>
+
+          <div class="toolbar">
+            <label class="searchbox">
+              <span aria-hidden="true">⌕</span>
+              <input id="search" type="search" placeholder="Search this deck…" autocomplete="off" />
+            </label>
+            <select id="tag-filter" class="select hidden" aria-label="Filter cards by tag"></select>
+            <button class="filter-chip" id="star-filter" type="button"><span aria-hidden="true">★</span> Starred</button>
+            <span class="spacer"></span>
+            <button class="btn ghost" id="bulk-btn" type="button">Bulk add</button>
+            <button class="btn" id="add-card-btn" type="button">+ Add card</button>
+          </div>
+
+          <div class="card-list" id="card-list"></div>
+        </section>
+
+        <section class="stats-view hidden" id="stats-view">
+          <header class="stats-header">
+            <div>
+              <p class="eyebrow">Progress</p>
+              <h1>Your forge</h1>
+              <p class="deck-meta" id="stats-subtitle"></p>
+            </div>
+            <button class="btn ghost" id="stats-close" type="button">← Back</button>
+          </header>
+
+          <div class="stat-grid" id="stat-grid"></div>
+
+          <div class="stats-columns">
+            <section class="panel-card heat-panel">
+              <div class="panel-head">
+                <h2>Review history</h2>
+                <span class="panel-note">Last 12 weeks</span>
+              </div>
+              <div class="heatmap" id="heatmap" aria-label="Review history for the last 12 weeks"></div>
+              <div class="heat-legend">
+                <span>Less</span>
+                <span class="heat-swatch" data-level="0"></span>
+                <span class="heat-swatch" data-level="1"></span>
+                <span class="heat-swatch" data-level="2"></span>
+                <span class="heat-swatch" data-level="3"></span>
+                <span class="heat-swatch" data-level="4"></span>
+                <span>More</span>
+              </div>
+            </section>
+
+            <div class="stats-side">
+              <section class="panel-card goal-card">
+                <div class="panel-head">
+                  <h2>Today's goal</h2>
+                  <span class="panel-note" id="goal-note"></span>
+                </div>
+                <div class="goal-row">
+                  <div class="goal-ring" id="goal-ring"><span id="goal-value">0%</span></div>
+                  <p id="goal-copy"></p>
+                </div>
+              </section>
+
+              <section class="panel-card">
+                <div class="panel-head">
+                  <h2>Next 7 days</h2>
+                  <span class="panel-note">Due</span>
+                </div>
+                <div class="forecast" id="forecast" aria-label="Cards due over the next 7 days"></div>
+              </section>
+            </div>
+          </div>
+
+          <section class="panel-card">
+            <div class="panel-head">
+              <h2>Decks</h2>
+              <span class="panel-note">Mastery</span>
+            </div>
+            <div class="deck-stats" id="deck-stats"></div>
+          </section>
+        </section>
+
+        <section class="community-view hidden" id="community-view">
+          <header class="stats-header">
+            <div>
+              <p class="eyebrow">Community</p>
+              <h1>Shared decks</h1>
+              <p class="deck-meta" id="community-subtitle">Browse decks other people published. Copy one to study it yourself.</p>
+            </div>
+            <button class="btn ghost" id="community-close" type="button">← Back</button>
+          </header>
+
+          <div class="toolbar community-toolbar">
+            <label class="searchbox">
+              <span aria-hidden="true">⌕</span>
+              <input id="community-search" type="search" placeholder="Search shared decks…" autocomplete="off" />
+            </label>
+            <span class="spacer"></span>
+            <button class="btn ghost" id="community-refresh" type="button">Refresh</button>
+          </div>
+
+          <div class="community-list" id="community-list"></div>
+        </section>
+        </div>
+
+        <aside class="ad-rail" aria-label="Sponsored">
+          <div class="ad-slot-card" id="ad-slot">
+            <div class="ad-slot-head">
+              <span class="ad-slot-label">Sponsored</span>
+              <span class="ad-slot-note">Ad space</span>
+            </div>
+            <div class="ad-slot-body" id="ad-slot-body">
+              <!-- AdSense ad unit: slot 4080994897. Pushed when visible (script at end of body). -->
+              <ins class="adsbygoogle"
+                   style="display:block; width:100%"
+                   data-ad-client="ca-pub-4559556903575482"
+                   data-ad-slot="4080994897"
+                   data-ad-format="auto"
+                   data-full-width-responsive="true"></ins>
+              <!-- Initialized after the slot becomes visible (see script at end of body). -->
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <section class="study hidden" id="study" aria-label="Study session">
+    <header class="study-top">
+      <div class="study-top-left">
+        <button class="icon-btn" id="study-close" type="button" aria-label="Exit session">←</button>
+        <span class="study-mode" id="study-mode">Learn</span>
+      </div>
+      <div class="study-progress">
+        <div class="bar"><div class="bar-fill" id="study-bar"></div></div>
+        <span id="study-count">0 / 0</span>
+      </div>
+      <div class="study-top-right">
+        <button class="icon-btn hidden" id="study-speak" type="button" title="Read aloud" aria-label="Read aloud">🔊</button>
+        <button class="icon-btn hidden" id="study-star" type="button" title="Star this card" aria-label="Star this card">☆</button>
+        <button class="btn ghost hidden" id="undo-grade" type="button" title="Undo the last grade (Ctrl+Z)">↶ Undo</button>
+      </div>
+    </header>
+
+    <div class="study-stage" id="study-stage">
+      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="Show answer">
+        <div class="flashcard-inner">
+          <div class="flashcard-side">
+            <span class="side-label" id="front-label">Question</span>
+            <div class="side-text" id="flash-front"></div>
+          </div>
+          <div class="flashcard-side back">
+            <span class="side-label" id="back-label">Answer</span>
+            <div class="side-text" id="flash-back"></div>
+          </div>
+        </div>
+      </div>
+      <form class="answer-form hidden" id="answer-form" autocomplete="off">
+        <input id="answer-input" class="input answer-input" type="text" placeholder="Type your answer…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button class="btn primary" id="answer-submit" type="submit">Check</button>
+        <button class="btn ghost" id="dont-know-btn" type="button">Don't know</button>
+      </form>
+
+      <div class="feedback hidden" id="feedback" role="status">
+        <span class="feedback-icon" id="feedback-icon">✓</span>
+        <div class="feedback-body">
+          <strong id="feedback-title"></strong>
+          <p id="feedback-text"></p>
+        </div>
+      </div>
+
+      <p class="study-hint" id="study-hint">Type the answer, then press <kbd>Enter</kbd></p>
+    </div>
+
+    <section class="quiz-stage hidden" id="quiz-stage" aria-label="Quiz">
+      <div class="quiz-card">
+        <div class="quiz-meta">
+          <span id="quiz-progress">1 / 10</span>
+          <span id="quiz-score">0 correct</span>
+        </div>
+        <div class="quiz-prompt-wrap">
+          <p class="quiz-prompt" id="quiz-prompt"></p>
+          <button class="icon-btn" id="quiz-speak" type="button" title="Read aloud" aria-label="Read aloud">🔊</button>
+        </div>
+        <div class="quiz-options" id="quiz-options"></div>
+        <p class="quiz-feedback hidden" id="quiz-feedback"></p>
+        <button class="btn primary quiz-next" id="quiz-next" type="button" disabled>Next</button>
+      </div>
+    </section>
+
+    <section class="match-stage hidden" id="match-stage" aria-label="Match game">
+      <div class="match-head">
+        <div class="match-clock"><span class="match-time" id="match-time">0:00</span><span class="match-label">elapsed</span></div>
+        <p>Tap a term, then its matching answer.</p>
+        <div class="match-pairs"><strong id="match-pairs">0</strong><span>pairs left</span></div>
+      </div>
+      <div class="match-grid" id="match-grid"></div>
+    </section>
+
+    <footer class="study-actions" id="study-actions">
+      <button class="btn grade again" type="button" data-grade="again"><kbd>1</kbd> Again</button>
+      <button class="btn grade hard" type="button" data-grade="hard"><kbd>2</kbd> Hard</button>
+      <button class="btn grade good" type="button" data-grade="good"><kbd>3</kbd> Good</button>
+      <button class="btn grade easy" type="button" data-grade="easy"><kbd>4</kbd> Easy</button>
+    </footer>
+
+    <div class="study-done hidden" id="study-done">
+      <div class="done-badge" id="done-badge">✓</div>
+      <h2 id="study-done-title">Session complete</h2>
+      <p id="study-summary"></p>
+      <div class="summary-grid" id="summary-grid"></div>
+      <div class="row center">
+        <button class="btn primary" id="study-again-btn" type="button">Study again</button>
+        <button class="btn hidden" id="study-missed-btn" type="button">Review missed</button>
+        <button class="btn ghost hidden" id="undo-done-btn" type="button">↶ Undo last card</button>
+        <button class="btn ghost" id="study-done-close" type="button">Back to deck</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="palette-backdrop hidden" id="palette-backdrop">
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Search and commands">
+      <div class="palette-input-wrap">
+        <span class="palette-icon" aria-hidden="true">⌕</span>
+        <input id="palette-input" type="text" placeholder="Search decks, cards or run a command…" autocomplete="off" spellcheck="false" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+      <div class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open</div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button class="icon-btn" id="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="modal-form"></form>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modal-cancel" type="button">Cancel</button>
+        <button class="btn primary" id="modal-submit" type="submit" form="modal-form">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="install-chip hidden" id="install-chip" type="button">↓ Install app</button>
+
+  <section class="auth-screen" id="auth-screen" aria-label="Sign in">
+    <div class="auth-card">
+      <p class="eyebrow">Brainforge</p>
+      <h1>Make it yours.</h1>
+      <p class="auth-lede" id="auth-lede">Create an account to save your decks and progress.</p>
+
+      <div class="auth-tabs" role="tablist" aria-label="Account">
+        <button class="auth-tab active" id="auth-tab-signup" type="button" role="tab" aria-selected="true" data-auth-tab="signup">Create account</button>
+        <button class="auth-tab" id="auth-tab-signin" type="button" role="tab" aria-selected="false" data-auth-tab="signin">Sign in</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on" novalidate>
+        <label class="field">
+          <span class="field-label" id="auth-username-label">Email</span>
+          <input class="input" id="auth-username" name="username" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input class="input" id="auth-password" name="password" type="password" autocomplete="current-password" />
+        </label>
+        <p class="auth-error" id="auth-error" role="status" aria-live="polite"></p>
+        <button class="btn primary block" id="auth-submit" type="submit">Create account</button>
+      </form>
+
+      <p class="auth-note" id="auth-note">Use the email and password for your Brainforge account.</p>
+      <p class="auth-note auth-note-setup hidden" id="auth-note-setup"><strong>Owner setup:</strong> in <code>cloud-config.js</code> paste your Supabase URL + anon key, then run the SQL from <code>README.md</code> (Cloud accounts (online)). Redeploy.</p>
+      <p class="auth-note"><button type="button" id="auth-reset" style="background:none;border:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;">Having trouble signing in? Tap here to reset app cache</button></p>
+    </div>
+  </section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // Self-heal: clear stale/broken caches when ?reset=1 or when app.js fails to load.
+    // Uses a localStorage counter so a slow load can never cause an infinite reload loop.
+    (function(){
+      var key = 'bf_recovery_v22';
+      var MAX_AUTO_RESETS = 2;
+      function hasResetParam(){ try { return new URLSearchParams(location.search).get('reset') === '1'; } catch(e) { return false; } }
+      function getCount(){ try { return parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch(e) { return 0; } }
+      function setCount(n){ try { localStorage.setItem(key, String(n)); } catch(e) {} }
+      function clearCount(){ try { localStorage.removeItem(key); } catch(e) {} }
+      async function doReset(){
+        setCount(getCount() + 1);
+        try {
+          if ('serviceWorker' in navigator) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            for (var i=0;i<regs.length;i++) { try { await regs[i].unregister(); } catch(e){} }
+          }
+          if (window.caches && caches.keys) {
+            var keys = await caches.keys();
+            for (var j=0;j<keys.length;j++) { try { await caches.delete(keys[j]); } catch(e){} }
+          }
+        } catch(e) {}
+        try {
+          var u = new URL(location.href);
+          u.searchParams.delete('reset');
+          u.searchParams.set('v', '22');
+          location.replace(u.toString());
+        } catch(e) { location.reload(); }
+      }
+      window.__bfDoReset = function(){ clearCount(); return doReset(); };
+      if (hasResetParam()) { clearCount(); doReset(); return; }
+      // app.js reached wireEvents() - caches are fine, stop watching.
+      window.addEventListener('brainforge:ready', clearCount);
+      // Only auto-reset on an actual syntax/parse error in app.js (broken cached bundle).
+      window.addEventListener('error', function(e){
+        try {
+          var src = (e && e.filename) || '';
+          var msg = (e && e.message) || '';
+          if ((src.indexOf('app.js') !== -1 || /SyntaxError|Unexpected token|Private field/.test(msg)) && getCount() < MAX_AUTO_RESETS) {
+            doReset();
+          }
+        } catch(err) {}
+      }, true);
+      // Generous timeout: only reset if app.js truly never wired, and never more than MAX_AUTO_RESETS times.
+      setTimeout(function(){
+        if (window.__bfAppWired) { clearCount(); return; }
+        if (getCount() >= MAX_AUTO_RESETS) return;
+        doReset();
+      }, 10000);
+    })();
+  </script>
+  <script src="app.js?v=22"></script>
+  <script>
+    // Standalone auth handler: works even if app.js fails to load or a cache is stale.
+    (function () {
+      function byId(id){ return document.getElementById(id); }
+      function showErr(msg){ var el = byId('auth-error'); if (el) el.textContent = msg || ''; }
+      function setBusy(b){ var btn = byId('auth-submit'); if (btn) { btn.disabled = !!b; btn.textContent = b ? 'Please wait…' : (isSignup() ? 'Create account' : 'Sign in'); } }
+      function isSignup(){ var t = byId('auth-tab-signup'); return !t || t.classList.contains('active'); }
+      function setMode(mode){
+        var signup = mode === 'signup';
+        var tUp = byId('auth-tab-signup');
+        var tIn = byId('auth-tab-signin');
+        if (tUp) { tUp.classList.toggle('active', signup); tUp.setAttribute('aria-selected', signup ? 'true':'false'); }
+        if (tIn) { tIn.classList.toggle('active', !signup); tIn.setAttribute('aria-selected', !signup ? 'true':'false'); }
+        var btn = byId('auth-submit'); if (btn) btn.textContent = signup ? 'Create account' : 'Sign in';
+        showErr('');
+      }
+      function unlockAuth() {
+        try {
+          var cfg = window.BRAINFORGE_CLOUD;
+          if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
+          var btn = byId('auth-submit');
+          var user = byId('auth-username');
+          var pass = byId('auth-password');
+          var note2 = byId('auth-note-setup');
+          if (btn) btn.disabled = false;
+          if (user) { user.disabled = false; user.type = 'email'; user.placeholder = 'you@example.com'; user.autocomplete = 'email'; }
+          if (pass) { pass.disabled = false; }
+          if (note2) note2.classList.add('hidden');
+        } catch (e) { /* ignore */ }
+      }
+      async function doAuth(){
+        if (window.__bfAppWired) return; // app.js is alive and handles the form submit
+        var cfg = window.BRAINFORGE_CLOUD;
+        if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey) { showErr('Accounts are not configured on this site.'); return; }
+        var email = (byId('auth-username').value || '').trim();
+        var password = (byId('auth-password').value || '');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('Enter a valid email address.'); return; }
+        if (password.length < 6) { showErr('Password must be at least 6 characters.'); return; }
+        setBusy(true); showErr('');
+        try {
+          var base = String(cfg.supabaseUrl).replace(/\/$/, '');
+          var signup = isSignup();
+          var url = base + (signup ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password');
+          var res = await fetch(url, {
+            method: 'POST',
+            headers: { 'apikey': cfg.supabaseAnonKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, password: password })
+          });
+          var data = await res.json().catch(function(){ return {}; });
+          if (!res.ok) {
+            var msg = data.msg || data.error_description || data.error || data.message || 'Sign in failed.';
+            if (/invalid login credentials/i.test(msg)) msg = 'Wrong email or password.';
+            if (/already registered|already been registered|user already exists/i.test(msg)) msg = 'That email already has an account. Click “Sign in”.';
+            if (/email not confirmed/i.test(msg)) msg = 'Please confirm your email, then sign in.';
+            if (/password/i.test(msg) && /at least|short|weak/i.test(msg)) msg = 'Password must be at least 6 characters.';
+            showErr(msg);
+            setBusy(false);
+            return;
+          }
+          var session = data.access_token ? data : (data.session || null);
+          var user = data.user || (session && session.user) || null;
+          if (signup && (!session || !session.access_token)) {
+            showErr('Account created. Check your email to confirm, then sign in.');
+            setMode('signin');
+            setBusy(false);
+            return;
+          }
+          if (!session || !session.access_token || !user) { showErr('Could not sign in. Please try again.'); setBusy(false); return; }
+          var sessionObj = { access_token: session.access_token, refresh_token: session.refresh_token || '', expires_at: session.expires_at, expires_in: session.expires_in, token_type: session.token_type || 'bearer', user: user };
+          localStorage.setItem('brainforge.cloud.session', JSON.stringify(sessionObj));
+          try {
+            var ref = (String(cfg.supabaseUrl||'').match(/https?:\/\/([^.]+)\./) || [])[1];
+            if (ref) localStorage.setItem('sb-' + ref + '-auth-token', JSON.stringify(sessionObj));
+          } catch (e) { /* ignore */ }
+          try {
+            if (window.supabase && window.supabase.createClient) {
+              var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+              await sb.auth.setSession({ access_token: sessionObj.access_token, refresh_token: sessionObj.refresh_token });
+            }
+          } catch (e) { /* ignore */ }
+          showErr('Signed in — loading your decks…');
+          // If app.js was broken/cached-bad, clear caches so the next load gets the fixed files.
+          if (!window.__bfAppWired) {
+            try {
+              if ('serviceWorker' in navigator) {
+                var regs = await navigator.serviceWorker.getRegistrations();
+                for (var i=0;i<regs.length;i++) { try { await regs[i].unregister(); } catch(e){} }
+              }
+              if (window.caches && caches.keys) {
+                var keys = await caches.keys();
+                for (var j=0;j<keys.length;j++) { try { await caches.delete(keys[j]); } catch(e){} }
+              }
+            } catch (e) { /* ignore */ }
+          }
+          location.replace(location.pathname + location.search);
+        } catch (err) {
+          showErr('Network error. Check your connection and try again.');
+          setBusy(false);
+        }
+      }
+      window.__bfDoAuth = function(e){ if(e && e.preventDefault) e.preventDefault(); doAuth(); };
+      function bind(){
+        if (window.__bfStandaloneBound) return;
+        window.__bfStandaloneBound = true;
+        unlockAuth();
+        var up = byId('auth-tab-signup');
+        var inn = byId('auth-tab-signin');
+        var form = byId('auth-form');
+        var reset = byId('auth-reset');
+        if (up && !up.__bfBound) { up.__bfBound = true; up.addEventListener('click', function(){ setMode('signup'); }); }
+        if (inn && !inn.__bfBound) { inn.__bfBound = true; inn.addEventListener('click', function(){ setMode('signin'); }); }
+        // Only the form submit is wired here. If app.js loaded, doAuth() bails out and
+        // app.js's handleAuthSubmit does the work. If app.js failed, this handles it.
+        if (form && !form.__bfBound) { form.__bfBound = true; form.addEventListener('submit', function(e){ e.preventDefault(); doAuth(); }); }
+        if (reset && !reset.__bfBound) {
+          reset.__bfBound = true;
+          reset.addEventListener('click', async function (e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (window.__bfDoReset) { await window.__bfDoReset(); return; }
+            try {
+              if ('serviceWorker' in navigator) {
+                var regs = await navigator.serviceWorker.getRegistrations();
+                for (var i=0;i<regs.length;i++) { try { await regs[i].unregister(); } catch(e){} }
+              }
+              if (window.caches && caches.keys) {
+                var keys = await caches.keys();
+                for (var j=0;j<keys.length;j++) { try { await caches.delete(keys[j]); } catch(e){} }
+              }
+            } catch (err) { /* ignore */ }
+            location.reload();
+          });
+        }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+    })();
+  </script>
+  <script>
+    (function () {
+      var pushed = false;
+      var timer = null;
+
+      function initAd() {
+        if (pushed) return;
+        var slot = document.getElementById('ad-slot-body');
+        if (!slot || slot.offsetWidth < 80) return;
+        pushed = true;
+        if (timer) clearInterval(timer);
+        try {
+          (window.adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (err) {
+          /* AdSense is unavailable offline or on file://; ignore. */
+        }
+      }
+
+      var slot = document.getElementById('ad-slot-body');
+      if (window.ResizeObserver && slot) {
+        new ResizeObserver(initAd).observe(slot);
+      }
+      timer = setInterval(initAd, 500);
+      initAd();
+    })();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
